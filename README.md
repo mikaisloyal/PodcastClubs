@@ -7,9 +7,3 @@ CSCI 380 Group 2: Jasmine Tuiachieva, Tony Olaya Cervantes, Christopher Perderey
 - `backend/`: Django REST API
 - `docs/API_CONTRACT.md`: the endpoints the frontend calls, with request and response shapes
 - `design/`: original logo and playhead SVGs from Canva
-
-
-To run, paste code below in yor Terminal:
-
-cd frontend
-npm run dev
