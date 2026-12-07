@@ -31,11 +31,11 @@ const real = {
       throw err;
     }
   },
-  async register({ displayName, email, password }) {
+  async register({ username, email, password }) {
     await api('/api/register/', {
       method: 'POST',
       auth: false,
-      body: { display_name: displayName, email, password },
+      body: { username, email, password },
     });
     return real.login(email, password); // log straight in after creating the account
   },
@@ -76,13 +76,16 @@ const mock = {
     localStorage.setItem('pc_mock_me', JSON.stringify(u));
     return normalizeUser({ id: 'me', email: u.email, display_name: u.displayName });
   },
-  async register({ displayName, email, password }) {
+  async register({ username, email, password }) {
     await wait();
     const all = users();
+    if (Object.values(all).some((u) => u.displayName.toLowerCase() === username.toLowerCase())) {
+      throw new Error('This user name is already taken.');
+    }
     if (all[email.toLowerCase()] || email.toLowerCase() === 'jasmine@example.com') {
       throw new Error('An account with this email already exists.');
     }
-    all[email.toLowerCase()] = { email, displayName, password };
+    all[email.toLowerCase()] = { email, displayName: username, password };
     localStorage.setItem(USERS_KEY, JSON.stringify(all));
     return mock.login(email, password);
   },

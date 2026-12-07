@@ -2,14 +2,17 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { data } from '../api/data';
 import { Button, Card, Cover, ErrorBox, PageTitle, RoleBadge, Spinner } from '../components/ui';
-import { inviteCode } from '../utils/format';
+import { formatDate, inviteCode } from '../utils/format';
 
 export default function MyClubs() {
   const navigate = useNavigate();
   const [clubs, setClubs] = useState(null);
   const [loadError, setLoadError] = useState('');
 
-  const load = () => data.listMyClubs().then(setClubs).catch((e) => setLoadError(e.message));
+  // Active clubs first; clubs deleted by their admin move to the bottom.
+  const load = () => data.listMyClubs()
+    .then((list) => setClubs([...list].sort((a, b) => Number(!!a.isDeleted) - Number(!!b.isDeleted))))
+    .catch((e) => setLoadError(e.message));
   useEffect(() => { load(); }, []);
 
   return (
@@ -34,6 +37,17 @@ export default function MyClubs() {
 function ClubRow({ club }) {
   const navigate = useNavigate();
   const isAdmin = club.role === 'admin';
+  if (club.isDeleted) {
+    return (
+      <Card className="club-row club-deleted" aria-label={`${club.name} (deleted)`}>
+        <Cover src={club.artworkUrl} size={96} />
+        <div className="club-info">
+          <h2>{club.name} <span className="badge badge-deleted">Deleted</span></h2>
+          <p>This club was deleted by its admin{club.deletedAt ? ` on ${formatDate(club.deletedAt)}` : ''}.</p>
+        </div>
+      </Card>
+    );
+  }
   return (
     <Card className="club-row">
       <Cover src={club.artworkUrl} size={96} />
@@ -73,7 +87,7 @@ function CreateClub({ onCreated }) {
       <h2>Create a Club</h2>
       <form onSubmit={submit} className="stack">
         <label htmlFor="club-name">Club name (1 - 50 characters)</label>
-        <input id="club-name" maxLength={50} value={name} onChange={(e) => setName(e.target.value)} placeholder="Science Fridays" />
+        <input id="club-name" maxLength={50} value={name} onChange={(e) => setName(e.target.value)} />
         <Button type="submit" disabled={busy}>Create</Button>
         <ErrorBox>{error}</ErrorBox>
       </form>
@@ -97,7 +111,7 @@ function JoinWithLink({ onJoined }) {
     <Card className="side-card">
       <h2>Have an Invite Link?</h2>
       <form onSubmit={submit} className="stack">
-        <input aria-label="Invite link" required value={link} onChange={(e) => setLink(e.target.value)} placeholder="podcastclubs.app/join/8234bf0..." />
+        <input aria-label="Invite link" required value={link} onChange={(e) => setLink(e.target.value)} />
         <Button type="submit" disabled={busy}>Join</Button>
         <ErrorBox>{error}</ErrorBox>
       </form>

@@ -69,6 +69,15 @@ export const clubs = [
       { id: 'u6', displayName: 'Sam Patel', role: 'member' },
     ],
   },
+
+  {
+    // Example of a club its admin deleted: members still see it, greyed out, at the bottom.
+    id: 'c4', name: 'Science Fridays', isPublic: false, role: 'member', memberCount: 4,
+    isDeleted: true, deletedAt: days(2),
+    episodes: [],
+    members: [],
+  },
+
 ];
 
 let nextId = 100;
@@ -78,7 +87,18 @@ const c = (id, name, t, text, replies = []) => ({ id, author: { id: name === 'Me
 
 // Comments per club episode. Timestamps fall inside the sample MP3 (about 6 minutes)
 // so hidden/visible behaviour can be seen while testing.
+export const reported = new Set(); // comment ids the current user has reported
+
 export const comments = {
+  // Community club (public): other people's comments show a red report flag.
+  'ce-e11': [
+    c('m1', 'Hist_teacher154', 25, 'So interesting to learn!'),
+    c('m2', 'Ali', 60, "I didn't know he was born there", [c('m3', 'Aida', 60, 'same, wow!')]),
+    c('m4', 'Me', 95, 'I like learning history too!'),
+    c('m5', 'Aida', 140, 'This intro music is so good'),
+    c('m6', 'Sam', 230, 'Who else is listening on the train?'),
+  ],
+
   'ce-e12': [
     c('k1', 'Aida', 20, 'This intro music is so good'),
     c('k2', 'Me', 45, 'Yeah, I liked it too'),

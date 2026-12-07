@@ -17,7 +17,8 @@ export default function SearchPodcasts() {
   const [selected, setSelected] = useState(null);
 
   useEffect(() => {
-    data.listMyClubs().then((list) => {
+    data.listMyClubs().then((all) => {
+      const list = all.filter((c) => !c.isDeleted);
       setClubs(list);
       // Default to a club the user runs, then any private club.
       const pick = list.find((c) => c.role === 'admin') || list.find((c) => !c.isPublic) || list[0];
@@ -49,7 +50,7 @@ export default function SearchPodcasts() {
       <PageTitle>Search Podcasts</PageTitle>
       <form className="search-bar" onSubmit={(e) => { e.preventDefault(); runSearch(query, 1); }}>
         <input className="search-input" aria-label="Search podcasts" value={query}
-          onChange={(e) => setQuery(e.target.value)} placeholder="Search by podcast name…" />
+          onChange={(e) => setQuery(e.target.value)} />
         <label className="select-wrap">
           <span>Add to:</span>
           <select value={clubId} onChange={(e) => setClubId(e.target.value)} aria-label="Club to add episodes to">

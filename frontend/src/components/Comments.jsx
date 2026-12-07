@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import flagIcon from '../assets/flag.svg';
 import { formatTime } from '../utils/format';
 
 const MAX_LENGTH = 500;
@@ -7,7 +8,7 @@ const MAX_LENGTH = 500;
  * Spoiler-free comments: only comments whose timestamp is at or before the listener's
  * current position are shown. The rest are counted in the "N comments hidden" pill.
  */
-export default function Comments({ comments, current, playing, userId, onPost, onDelete, onSeek, onComposeStart, onComposeEnd }) {
+export default function Comments({ comments, current, playing, userId, onPost, onDelete, onReport, onSeek, onComposeStart, onComposeEnd }) {
   const [text, setText] = useState('');
   const [replyTo, setReplyTo] = useState(null);
   const [composing, setComposing] = useState(false);
@@ -85,7 +86,7 @@ export default function Comments({ comments, current, playing, userId, onPost, o
           {visible.length === 0 && <p className="muted center">No comments yet at this point. Be the first!</p>}
           {visible.map((c) => (
             <Bubble key={c.id} c={c} mine={c.author.id === userId} userId={userId}
-              onReply={() => reply(c)} onDelete={onDelete} onSeek={onSeek} />
+              onReply={() => reply(c)} onDelete={onDelete} onReport={onReport} onSeek={onSeek} />
           ))}
         </div>
 
@@ -122,8 +123,9 @@ export default function Comments({ comments, current, playing, userId, onPost, o
   );
 }
 
-function Bubble({ c, mine, userId, onReply, onDelete, onSeek }) {
+function Bubble({ c, mine, userId, onReply, onDelete, onReport, onSeek }) {
   const [confirming, setConfirming] = useState(false);
+  const [reporting, setReporting] = useState(null); // comment being reported (this one or a reply)
   useEffect(() => {
     if (!confirming) return;
     const t = setTimeout(() => setConfirming(false), 3000);
@@ -138,24 +140,70 @@ function Bubble({ c, mine, userId, onReply, onDelete, onSeek }) {
           <button className="bubble-time" onClick={() => onSeek(c.timestampSec)} title="Jump to this moment">
             {formatTime(c.timestampSec)}
           </button>
-          {mine ? (
-            <button className="bubble-action delete" onClick={() => (confirming ? onDelete(c.id) : setConfirming(true))}>
-              {confirming ? 'Sure?' : 'Delete'}
-            </button>
-          ) : (
-            <button className="bubble-action" onClick={onReply}>Reply</button>
-          )}
+          <span className="bubble-actions">
+            {!mine && onReport && <FlagButton comment={c} onClick={() => setReporting(c)} />}
+            {mine ? (
+              <button className="bubble-action delete" onClick={() => (confirming ? onDelete(c.id) : setConfirming(true))}>
+                {confirming ? 'Sure?' : 'Delete'}
+              </button>
+            ) : (
+              <button className="bubble-action" onClick={onReply}>Reply</button>
+            )}
+          </span>
         </header>
         <p>{c.text}</p>
         {c.replies?.map((r) => (
           <div key={r.id} className="reply">
             <b>{r.author.id === userId ? 'Me' : r.author.displayName}:</b> {r.text}
-            {r.author.id === userId && (
+            {r.author.id === userId ? (
               <button className="bubble-action delete small" onClick={() => onDelete(r.id)}>Delete</button>
+            ) : (
+              onReport && <FlagButton comment={r} small onClick={() => setReporting(r)} />
             )}
           </div>
         ))}
+        {reporting && (
+          <ReportConfirm
+            comment={reporting}
+            onCancel={() => setReporting(null)}
+            onReport={async () => { await onReport(reporting.id); setReporting(null); }}
+          />
+        )}
       </article>
+    </div>
+  );
+}
+
+/** Red flag (team icon). Community club only; becomes the word "Reported" once you have reported the comment. */
+function FlagButton({ comment, small = false, onClick }) {
+  if (comment.reportedByMe) {
+    return <span className={`reported-label ${small ? 'small' : ''}`} title="You reported this comment">Reported</span>;
+  }
+  return (
+    <button
+      className={`flag-btn ${small ? 'small' : ''}`}
+      onClick={onClick}
+      title="Report this comment"
+      aria-label={`Report comment by ${comment.author.displayName}`}
+    >
+      <img src={flagIcon} alt="" />
+    </button>
+  );
+}
+
+function ReportConfirm({ comment, onCancel, onReport }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function go() {
+    setBusy(true);
+    try { await onReport(); } catch (e) { setError(e.message || 'Could not send the report.'); setBusy(false); }
+  }
+  return (
+    <div className="report-confirm" role="alertdialog" aria-label="Report comment">
+      <span>Report {comment.author.displayName}&apos;s comment to the moderators?</span>
+      <button className="link-button report-yes" onClick={go} disabled={busy}>{busy ? 'Sending…' : 'Report'}</button>
+      <button className="link-button" onClick={onCancel} disabled={busy}>Cancel</button>
+      {error && <span className="report-error">{error}</span>}
     </div>
   );
 }

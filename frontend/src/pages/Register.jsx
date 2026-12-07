@@ -10,7 +10,7 @@ export const PASSWORD_RULE = /^(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ displayName: '', email: '', password: '' });
+  const [form, setForm] = useState({ username: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -18,16 +18,18 @@ export default function Register() {
   async function submit(e) {
     e.preventDefault();
     setError('');
-    if (!form.displayName.trim()) return setError('Please enter a display name.');
+    if (!form.username.trim()) return setError('Please enter a user name.');
     if (!PASSWORD_RULE.test(form.password)) {
       return setError('Password must be at least 8 characters and include one number and one special character.');
     }
     setBusy(true);
     try {
-      await register({ ...form, displayName: form.displayName.trim(), email: form.email.trim() });
+      await register({ ...form, username: form.username.trim(), email: form.email.trim() });
       navigate('/clubs', { replace: true });
     } catch (err) {
-      setError(/exist|taken|unique/i.test(err.message) ? 'An account with this email already exists.' : err.message);
+      if (/username|user name/i.test(err.message) && /exist|taken|unique/i.test(err.message)) setError('This user name is already taken.');
+      else if (/exist|taken|unique/i.test(err.message)) setError('An account with this email already exists.');
+      else setError(err.message);
     } finally {
       setBusy(false);
     }
@@ -36,12 +38,12 @@ export default function Register() {
   return (
     <AuthLayout title="Create Account">
       <form className="auth-form" onSubmit={submit}>
-        <label htmlFor="name">Display Name</label>
-        <input id="name" maxLength={50} required value={form.displayName} onChange={set('displayName')} placeholder="Jasmine" />
+        <label htmlFor="username">User Name</label>
+        <input id="username" autoComplete="username" maxLength={50} required value={form.username} onChange={set('username')} />
         <label htmlFor="email">Email Address</label>
-        <input id="email" type="email" autoComplete="email" required value={form.email} onChange={set('email')} placeholder="jasmine@gmail.com" />
+        <input id="email" type="email" autoComplete="email" required value={form.email} onChange={set('email')} />
         <label htmlFor="password">Password</label>
-        <input id="password" type="password" autoComplete="new-password" required value={form.password} onChange={set('password')} placeholder="•••••••" />
+        <input id="password" type="password" autoComplete="new-password" required value={form.password} onChange={set('password')} />
         <p className="hint">At least 8 characters including one number and one special character.</p>
         <Button type="submit" size="lg" disabled={busy}>{busy ? 'Creating…' : 'Create'}</Button>
         <ErrorBox>{error}</ErrorBox>

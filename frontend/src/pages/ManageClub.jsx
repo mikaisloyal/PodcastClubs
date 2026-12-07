@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { data } from '../api/data';
 import { CheckIcon, CopyIcon } from '../components/Icons';
 import { Breadcrumb, Button, Card, ErrorBox, RoleBadge, Spinner } from '../components/ui';
@@ -22,6 +22,7 @@ export default function ManageClub() {
 
   if (error) return <ErrorBox>{error}</ErrorBox>;
   if (!club) return <Spinner />;
+  if (club.isDeleted) return <ErrorBox>This club was deleted.</ErrorBox>;
   if (club.role !== 'admin') return <ErrorBox>Only the club admin can manage this club.</ErrorBox>;
 
   async function remove(member) {
@@ -75,7 +76,48 @@ export default function ManageClub() {
           </table>
         </Card>
       </div>
+      {!club.isPublic && <DeleteClub club={club} />}
     </>
+  );
+}
+
+/** Admin only. Asks once more, then deletes and goes back to My Clubs. */
+function DeleteClub({ club }) {
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      await data.deleteClub(club.id);
+      navigate('/clubs', { replace: true });
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="delete-club">
+      {confirming ? (
+        <div className="delete-confirm" role="alertdialog" aria-label="Confirm delete">
+          <p>
+            Delete <b>{club.name}</b>? Members will see it as deleted in their club list.
+            This can't be undone.
+          </p>
+          <div>
+            <button className="btn btn-xs" onClick={() => setConfirming(false)} disabled={busy}>Cancel</button>
+            <button className="btn-danger" onClick={remove} disabled={busy}>{busy ? 'Deleting…' : 'Yes, delete'}</button>
+          </div>
+        </div>
+      ) : (
+        <button className="btn-danger" onClick={() => setConfirming(true)}>Delete Club</button>
+      )}
+      <ErrorBox>{error}</ErrorBox>
+    </div>
   );
 }
 

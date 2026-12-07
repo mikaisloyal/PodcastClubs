@@ -22,6 +22,7 @@ export default function ClubPlayer() {
 
   if (error) return <ErrorBox>{error}</ErrorBox>;
   if (!club) return <Spinner />;
+  if (club.isDeleted) return <ErrorBox>This club was deleted by its admin.</ErrorBox>;
 
   const episode = club.episodes.find((e) => e.id === episodeId) || club.episodes[0];
 
@@ -83,6 +84,11 @@ function EpisodeView({ club, episode, user }) {
     resumeAfterPost.current = false;
   }
 
+  async function report(commentId) {
+    await data.reportComment(commentId);
+    await loadComments();
+  }
+
   async function remove(commentId) {
     await data.deleteComment(episode.id, commentId);
     await loadComments();
@@ -126,7 +132,7 @@ function EpisodeView({ club, episode, user }) {
           {audioError && <p className="compose-error center">{audioError}</p>}
         </Card>
 
-        {club.episodes.length > 1 && (
+        {club.episodes.length > 0 && (
           <Card className="club-episodes">
             <h2>Club episodes</h2>
             <ul>
@@ -150,6 +156,7 @@ function EpisodeView({ club, episode, user }) {
         userId={user?.id}
         onPost={post}
         onDelete={remove}
+        onReport={club.isPublic ? report : undefined}
         onSeek={seek}
         onComposeStart={() => {
           const a = audio();

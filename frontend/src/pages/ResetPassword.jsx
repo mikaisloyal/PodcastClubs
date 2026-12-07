@@ -16,7 +16,7 @@ export default function ResetPassword() {
       ) : (
         <form className="auth-form" onSubmit={(e) => { e.preventDefault(); setSent(true); }}>
           <label htmlFor="email">Email Address</label>
-          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jasmine@gmail.com" />
+          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <Button type="submit" size="lg">Send link</Button>
         </form>
       )}

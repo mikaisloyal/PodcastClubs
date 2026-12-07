@@ -48,6 +48,13 @@ const mock = {
     await wait();
     return fixMe(findClub(clubId));
   },
+  async deleteClub(clubId) {
+    await wait();
+    const club = findClub(clubId);
+    if (club.role !== 'admin') throw new Error('Only the club admin can delete this club.');
+    club.isDeleted = true;
+    club.deletedAt = new Date().toISOString();
+  },
   async getInvite(clubId) {
     await wait();
     return clone(findClub(clubId).invite);
@@ -85,7 +92,12 @@ const mock = {
   },
   async listComments(clubEpisodeId) {
     await wait();
-    return fixMe(db.comments[clubEpisodeId] || []);
+    const mark = (c) => ({ ...c, reportedByMe: db.reported.has(c.id), replies: (c.replies || []).map(mark) });
+    return fixMe((db.comments[clubEpisodeId] || []).map(mark));
+  },
+  async reportComment(commentId) {
+    await wait(150);
+    db.reported.add(commentId);
   },
   async postComment(clubEpisodeId, { text, timestampSec, parentId }) {
     await wait(150);
@@ -116,14 +128,22 @@ const toCamel = (x) =>
     : x && typeof x === 'object'
       ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k.replace(/_([a-z])/g, (_, ch) => ch.toUpperCase()), toCamel(v)]))
       : x;
-const get = async (path) => toCamel(await api(path));
-const send = async (path, method, body) => toCamel(await api(path, { method, body }));
+// Django sends "username"; screens show "displayName". Copy it over wherever it appears.
+const withNames = (x) =>
+  Array.isArray(x) ? x.map(withNames)
+    : x && typeof x === 'object'
+      ? Object.fromEntries(Object.entries({ ...x, ...(x.username && !x.displayName ? { displayName: x.username } : {}) })
+        .map(([k, v]) => [k, withNames(v)]))
+      : x;
+const get = async (path) => withNames(toCamel(await api(path)));
+const send = async (path, method, body) => withNames(toCamel(await api(path, { method, body })));
 
 const real = {
   listMyClubs: () => get('/api/clubs/'),
   createClub: (name) => send('/api/clubs/', 'POST', { name }),
   joinByInvite: (code) => send('/api/invites/join/', 'POST', { code }),
   getClub: (clubId) => get(`/api/clubs/${clubId}/`),
+  deleteClub: (clubId) => api(`/api/clubs/${clubId}/`, { method: 'DELETE' }),
   getInvite: (clubId) => get(`/api/clubs/${clubId}/invite/`),
   listMembers: (clubId) => get(`/api/clubs/${clubId}/members/`),
   removeMember: (clubId, userId) => api(`/api/clubs/${clubId}/members/${userId}/`, { method: 'DELETE' }),
@@ -133,6 +153,7 @@ const real = {
   listComments: (clubEpisodeId) => get(`/api/club-episodes/${clubEpisodeId}/comments/`),
   postComment: (clubEpisodeId, { text, timestampSec, parentId }) =>
     send(`/api/club-episodes/${clubEpisodeId}/comments/`, 'POST', { text, timestamp_sec: timestampSec, parent_id: parentId ?? null }),
+  reportComment: (commentId) => api(`/api/comments/${commentId}/report/`, { method: 'POST', body: {} }),
   deleteComment: (_clubEpisodeId, commentId) => api(`/api/comments/${commentId}/`, { method: 'DELETE' }),
 };
 
