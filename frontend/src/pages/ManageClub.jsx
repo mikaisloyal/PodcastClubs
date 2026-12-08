@@ -13,6 +13,7 @@ export default function ManageClub() {
   const [invite, setInvite] = useState(null);
   const [members, setMembers] = useState(null);
   const [error, setError] = useState('');
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   useEffect(() => {
     Promise.all([data.getClub(clubId), data.getInvite(clubId), data.listMembers(clubId)])
@@ -54,7 +55,7 @@ export default function ManageClub() {
               </tbody>
             </table>
             {/* FR-35 (wish list): uploading our own audio is not part of the first release. */}
-            <Button size="xs" className="upload-btn" disabled title="Planned feature (wish list)">Upload Podcast</Button>
+            <Button size="xs" className="upload-btn" onClick={() => setUploadOpen(true)}>Upload Podcast</Button>
           </Card>
         </div>
 
@@ -77,6 +78,16 @@ export default function ManageClub() {
         </Card>
       </div>
       {!club.isPublic && <DeleteClub club={club} />}
+      {uploadOpen && (
+        <UploadPodcastModal
+          clubId={club.id}
+          onClose={() => setUploadOpen(false)}
+          onUploaded={(clubEp) => {
+            setClub((prev) => ({ ...prev, episodes: [clubEp, ...prev.episodes] }));
+            setUploadOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -157,5 +168,110 @@ function RemoveButton({ member, onRemove }) {
     <button className="btn btn-xs" onClick={() => (confirming ? onRemove(member) : setConfirming(true))}>
       {confirming ? 'Confirm' : 'Remove'}
     </button>
+  );
+}
+/* Uploading Mp3 Files logic */
+function UploadPodcastModal({ clubId, onClose, onUploaded }) {
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [title, setTitle] = useState('');
+  const [episodeNumber, setEpisodeNumber] = useState(1);
+  const [audioFile, setAudioFile] = useState(null);
+  const [durationSeconds, setDurationSeconds] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  function handleFileChange(e) {
+    const file = e.target.files?.[0] || null;
+    setAudioFile(file);
+    if (!file) {
+      setDurationSeconds(0);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const audio = new Audio(url);
+    audio.addEventListener('loadedmetadata', () => {
+      setDurationSeconds(Math.round(audio.duration || 0));
+      URL.revokeObjectURL(url);
+    });
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!name.trim() || !title.trim() || !audioFile) {
+      setError('Podcast name, episode title, and an audio file are required.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const podcast = await data.createPodcast({ name: name.trim(), description: description.trim() });
+      const episode = await data.uploadEpisode({
+        podcastId: podcast.id,
+        title: title.trim(),
+        episodeNumber: Number(episodeNumber) || 1,
+        audioFile,
+        durationSeconds,
+      });
+      const epId = String(episode.id).startsWith('local-')
+        ? episode.id
+        : `local-${episode.id}`;
+      const clubEp = await data.addEpisodeToClub(clubId, { id: epId });
+      onUploaded(clubEp);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Upload Podcast"
+      style={{
+        position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
+      }}
+    >
+      <Card style={{ width: '100%', maxWidth: 440, padding: 20 }}>
+        <h2>Upload Podcast</h2>
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
+          <label>
+            Podcast Name
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
+          </label>
+          <label>
+            Description (optional)
+            <input value={description} onChange={(e) => setDescription(e.target.value)} />
+          </label>
+          <label>
+            Episode Title
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required />
+          </label>
+          <label>
+            Episode Number
+            <input
+              type="number"
+              min={1}
+              value={episodeNumber}
+              onChange={(e) => setEpisodeNumber(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Audio File
+            <input type="file" accept="audio/*" onChange={handleFileChange} required />
+          </label>
+          <ErrorBox>{error}</ErrorBox>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <Button type="button" size="xs" onClick={onClose} disabled={busy}>Cancel</Button>
+            <Button type="submit" size="xs" disabled={busy}>
+              {busy ? 'Uploading…' : 'Upload & Add to Club'}
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </div>
   );
 }

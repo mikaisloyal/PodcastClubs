@@ -23,8 +23,8 @@ export default function ClubPlayer() {
   if (error) return <ErrorBox>{error}</ErrorBox>;
   if (!club) return <Spinner />;
   if (club.isDeleted) return <ErrorBox>This club was deleted by its admin.</ErrorBox>;
-
-  const episode = club.episodes.find((e) => e.id === episodeId) || club.episodes[0];
+  //changed to strings so we can flip to different episodes
+  const episode = club.episodes.find((e) => String(e.id) === String(episodeId)) || club.episodes[0];
 
   return (
     <>
