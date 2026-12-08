@@ -148,6 +148,17 @@ const real = {
   listMembers: (clubId) => get(`/api/clubs/${clubId}/members/`),
   removeMember: (clubId, userId) => api(`/api/clubs/${clubId}/members/${userId}/`, { method: 'DELETE' }),
   searchPodcasts: (q, page = 1) => get(`/api/podcasts/search/?q=${encodeURIComponent(q)}&page=${page}`),
+  createPodcast: ({ name, description = '' }) =>
+  send('/api/podcasts/', 'POST', { name, description }),
+  uploadEpisode: ({ podcastId, title, episodeNumber, audioFile, durationSeconds = 0 }) => {
+    const form = new FormData();
+    form.append('podcast', String(podcastId).replace(/^local-/, ''));
+    form.append('title', title);
+    form.append('number', episodeNumber);
+    form.append('audio_file', audioFile);
+    form.append('duration_sec', durationSeconds);
+    return send('/api/episodes/', 'POST', form);
+  },
   listEpisodes: (podcastId) => get(`/api/podcasts/${podcastId}/episodes/`),
   addEpisodeToClub: (clubId, episode) => send(`/api/clubs/${clubId}/episodes/`, 'POST', { episode_id: episode.id }),
   listComments: (clubEpisodeId) => get(`/api/club-episodes/${clubEpisodeId}/comments/`),
